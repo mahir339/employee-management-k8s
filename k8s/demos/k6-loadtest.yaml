@@ -1,0 +1,48 @@
+# K-5 load generator: k6 running inside the cluster against the backend Service.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-script
+  namespace: employee-mgmt
+data:
+  load.js: |
+    import http from 'k6/http';
+    import { check } from 'k6';
+    export const options = {
+      stages: [
+        { duration: '30s', target: 40 },
+        { duration: __ENV.HOLD || '3m', target: 40 },
+        { duration: '15s', target: 0 },
+      ],
+      thresholds: { http_req_failed: ['rate<0.01'] },
+    };
+    export default function () {
+      const r = http.get('http://backend.employee-mgmt.svc.cluster.local:8000/api/employees?search=e');
+      check(r, { 'status 200': (res) => res.status === 200 });
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-load
+  namespace: employee-mgmt
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: { app: k6-load }
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          imagePullPolicy: IfNotPresent
+          args: ["run", "--summary-trend-stats=avg,p(95),max", "/scripts/load.js"]
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits:   { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: script, mountPath: /scripts }
+      volumes:
+        - name: script
+          configMap: { name: k6-script }

@@ -1,0 +1,8 @@
+# Source this first:  source scripts/env.sh
+# Uses a SEPARATE kubeconfig so the default ~/.kube/config (and the
+# devops-store cluster) is never touched or switched.
+export ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export CLUSTER=emp-week2
+export KUBECONFIG="$ROOT/.kube/emp-week2.kubeconfig"
+export NS=employee-mgmt
+alias k=kubectl

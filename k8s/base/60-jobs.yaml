@@ -1,0 +1,93 @@
+# K-6: one-off DB migration Job + nightly backup CronJob writing to a PVC
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  namespace: employee-mgmt
+  labels: { app: db-migrate }
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: { app: db-migrate }
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: migrate
+          image: employee-backend:1.0.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "migrate.py"]
+          envFrom:
+            - configMapRef: { name: app-config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-credentials, key: DB_PASSWORD } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 128Mi }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backups
+  namespace: employee-mgmt
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: employee-mgmt
+spec:
+  schedule: "0 2 * * *"           # nightly at 02:00
+  timeZone: "Asia/Kolkata"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: mysql-backup }
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: mysql:8.4
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  f=/backup/employees-$(date +%Y%m%d-%H%M%S).sql
+                  mysqldump -h "$DB_HOST" -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                    --single-transaction --routines --triggers --databases "$DB_NAME" > "$f"
+                  echo "wrote $f ($(wc -c < "$f") bytes)"
+                  # keep the newest 7 dumps
+                  ls -1t /backup/employees-*.sql | tail -n +8 | xargs -r rm -f
+                  ls -lh /backup
+              envFrom:
+                - configMapRef: { name: app-config }
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom: { secretKeyRef: { name: db-credentials, key: MYSQL_ROOT_PASSWORD } }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - name: backups
+                  mountPath: /backup
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: mysql-backups

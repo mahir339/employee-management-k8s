@@ -1,0 +1,129 @@
+== A. HPA under load
+NAME      REFERENCE            TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+backend   Deployment/backend   cpu: 5%/50%   2         6         2          2m23s
+configmap/k6-script created
+job.batch/k6-load created
+--- t+15s  targets=5%/50%  replicas=2
+--- t+30s  targets=5%/50%  replicas=2
+--- t+45s  targets=431%/50%  replicas=2
+--- t+60s  targets=500%/50%  replicas=4
+--- t+75s  targets=500%/50%  replicas=6
+--- t+90s  targets=253%/50%  replicas=6
+--- t+105s  targets=169%/50%  replicas=6
+--- t+120s  targets=170%/50%  replicas=6
+--- t+135s  targets=169%/50%  replicas=6
+--- t+150s  targets=170%/50%  replicas=6
+--- t+165s  targets=169%/50%  replicas=6
+--- t+180s  targets=169%/50%  replicas=6
+--- t+195s  targets=169%/50%  replicas=6
+--- t+210s  targets=169%/50%  replicas=6
+--- t+225s  targets=169%/50%  replicas=6
+--- t+240s  targets=169%/50%  replicas=6
+NAME                      CPU(cores)   MEMORY(bytes)   
+backend-d695d9664-44tkj   4m           41Mi            
+backend-d695d9664-7p2v7   4m           44Mi            
+backend-d695d9664-fjf52   332m         43Mi            
+backend-d695d9664-jvfcb   4m           40Mi            
+backend-d695d9664-n8gfv   5m           41Mi            
+backend-d695d9664-p85ld   234m         55Mi            
+Events:
+  Type     Reason                        Age                    From                       Message
+  ----     ------                        ----                   ----                       -------
+  Warning  FailedGetResourceMetric       6m12s (x2 over 6m27s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedComputeMetricsReplicas  6m12s (x2 over 6m27s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedGetResourceMetric       5m57s                  horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  5m57s                  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Normal   SuccessfulRescale             3m27s                  horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             3m12s                  horizontal-pod-autoscaler  New size: 6; reason: cpu resource utilization (percentage of request) above target
+job.batch/k6-load condition met
+    http_req_failed
+    checks_total.......: 75754   336.681563/s
+    checks_succeeded...: 100.00% 75754 out of 75754
+    checks_failed......: 0.00%   0 out of 75754
+    http_req_duration..............: avg=106.9ms  p(95)=198.58ms max=453.37ms
+    http_req_failed................: 0.00%  0 out of 75754
+
+== B. Rolling update 1.0.0 -> 1.1.0
+deployment.apps/backend image updated
+deployment.apps/backend annotated
+Waiting for deployment "backend" rollout to finish: 1 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 1 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 1 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 2 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 2 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 2 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 2 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 3 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 3 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 3 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 3 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 4 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 4 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 4 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 4 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 5 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 5 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 5 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 5 out of 6 new replicas have been updated...
+Waiting for deployment "backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "backend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "backend" rollout to finish: 1 old replicas are pending termination...
+deployment "backend" successfully rolled out
+wget: can't connect to remote host (10.96.184.222): Connection refused
+command terminated with exit code 1
+
+
+== C. Bad release 1.2.0 (image does not exist) -> stuck, old pods keep serving
+deployment.apps/backend image updated
+deployment.apps/backend annotated
+Waiting for deployment "backend" rollout to finish: 1 out of 6 new replicas have been updated...
+error: timed out waiting for the condition
+>> rollout did NOT complete (expected)
+NAME                       READY   STATUS         RESTARTS   AGE
+backend-57b4485dfd-g4z96   0/1     ErrImagePull   0          40s
+backend-b6c9845d9-2hgv6    1/1     Running        0          69s
+backend-b6c9845d9-7zpcm    1/1     Running        0          58s
+backend-b6c9845d9-njp7p    1/1     Running        0          52s
+backend-b6c9845d9-t6db9    1/1     Running        0          76s
+backend-b6c9845d9-vdxdx    1/1     Running        0          45s
+backend-b6c9845d9-zs6dj    1/1     Running        0          63s
+deployment.apps/backend 
+REVISION  CHANGE-CAUSE
+1         initial release 1.0.0
+2         release 1.1.0
+3         release 1.2.0 (bad)
+
+
+== D. kubectl rollout undo
+Warning: resource deployments/backend was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/backend rolled back
+deployment "backend" successfully rolled out
+deployment.apps/backend 
+REVISION  CHANGE-CAUSE
+1         initial release 1.0.0
+3         release 1.2.0 (bad)
+4         release 1.1.0
+
+image now: employee-backend:1.1.0
+
+== E. PodDisruptionBudget
+NAME       MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+backend    1               N/A               5                     7m44s
+frontend   1               N/A               1                     7m44s
+-- try to evict ALL backend pods at once via drain-style eviction:
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
+NAME                      READY   STATUS    RESTARTS   AGE
+backend-b6c9845d9-7csrq   0/1     Running   0          2s
+backend-b6c9845d9-j6p8h   0/1     Running   0          3s
+backend-b6c9845d9-jgkw4   0/1     Running   0          3s
+backend-b6c9845d9-qpv5c   0/1     Running   0          2s
+backend-b6c9845d9-t57kn   0/1     Running   0          2s
+backend-b6c9845d9-zs6dj   1/1     Running   0          67s
+
+== B (re-check a few seconds after rollout; first wget hit a kube-proxy sync race, script now retries)
+{"version":"1.1.0","pod":"backend-b6c9845d9-jgkw4"}

@@ -1,0 +1,24 @@
+# K-2 demo: a probe that can never pass. The kubelet kills and restarts the
+# container every ~30s (3 failures x 10s); watch RESTARTS climb.
+#   kubectl apply -f k8s/demos/broken-liveness.yaml
+#   kubectl -n employee-mgmt get pod probe-demo -w
+#   kubectl -n employee-mgmt describe pod probe-demo | grep -A3 Liveness
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe-demo
+  namespace: employee-mgmt
+  labels: { app: probe-demo }
+spec:
+  containers:
+    - name: backend
+      image: employee-backend:1.0.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits:   { cpu: 200m, memory: 128Mi }
+      livenessProbe:
+        httpGet: { path: /this-path-does-not-exist, port: 8000 }   # BROKEN on purpose (404)
+        initialDelaySeconds: 5
+        periodSeconds: 5
+        failureThreshold: 2

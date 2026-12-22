@@ -1,0 +1,22 @@
+$ kubectl get nodes -o wide
+NAME                      STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                              CONTAINER-RUNTIME
+emp-week2-control-plane   Ready    control-plane   10m   v1.37.0   172.18.0.5    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+emp-week2-worker          Ready    <none>          10m   v1.37.0   172.18.0.7    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+emp-week2-worker2         Ready    <none>          10m   v1.37.0   172.18.0.6    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+
+$ kubectl -n ingress-nginx get pods
+NAME                                       READY   STATUS      RESTARTS   AGE
+ingress-nginx-admission-create-ghgd8       0/1     Completed   0          9m59s
+ingress-nginx-admission-patch-pls98        0/1     Completed   0          9m59s
+ingress-nginx-controller-5cc579c64-d2vzm   1/1     Running     0          9m59s
+
+$ kubectl top nodes
+NAME                      CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+emp-week2-control-plane   400m         2%       1334Mi          17%         
+emp-week2-worker          186m         1%       476Mi           6%          
+emp-week2-worker2         246m         1%       784Mi           10%         
+
+$ curl -i http://localhost:8080/   (ingress default backend)
+HTTP/1.1 404 Not Found
+Date: Tue, 22 Dec 2026 12:01:49 GMT
+Content-Type: text/html

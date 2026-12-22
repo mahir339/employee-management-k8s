@@ -1,0 +1,29 @@
+# K-4: *.localtest.me always resolves to 127.0.0.1 -> kind host port 8080 -> ingress-nginx
+#   http://emp.localtest.me:8080        UI (and /api on the same host, so no CORS)
+#   http://api.emp.localtest.me:8080    API directly (e.g. /docs, /api/version)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: employee-mgmt
+  namespace: employee-mgmt
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: emp.localtest.me
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { name: http } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { name: http } }
+    - host: api.emp.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { name: http } }

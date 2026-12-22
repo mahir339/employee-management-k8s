@@ -1,0 +1,25 @@
+== write marker: persist-test-1797940993
+OK
+MySQL rows matching: 1
+Redis k3:marker = persist-test-1797940993
+NAME            STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+data-mysql-0    Bound     pvc-1873c270-cb4f-4765-b7a6-915e7ddb972e   2Gi        RWO            standard       <unset>                 8m52s
+data-redis-0    Bound     pvc-56eaa516-be4c-4785-9d2e-19d48bf98c03   1Gi        RWO            standard       <unset>                 8m52s
+mysql-backups   Pending                                                                        standard       <unset>                 8m7s
+== delete pods (PVCs stay)
+NAME      UID
+mysql-0   c312187c-6f49-457c-abcc-eba863642d72
+redis-0   16eb81dd-7bfd-4fbb-8cd3-6d074f69ac19
+pod "mysql-0" deleted from employee-mgmt namespace
+pod "redis-0" deleted from employee-mgmt namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+partitioned roll out complete: 1 new pods have been updated...
+pod/mysql-0 condition met
+pod/redis-0 condition met
+NAME      UID
+mysql-0   8c6af4cc-d36e-4e5b-a769-a40be75d45a1
+redis-0   a4ea8212-a6d7-4692-a258-7bcde617071c
+== read back after restart (new pod UIDs, same data)
+MySQL rows matching: 1
+Redis k3:marker = persist-test-1797940993

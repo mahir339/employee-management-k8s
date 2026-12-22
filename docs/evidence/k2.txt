@@ -1,0 +1,26 @@
+== 1. Self-healing: delete one backend pod
+NAME                      READY   STATUS    RESTARTS   AGE   IP           NODE                NOMINATED NODE   READINESS GATES
+backend-d695d9664-9654t   1/1     Running   0          34s   10.244.3.9   emp-week2-worker2   <none>           <none>
+backend-d695d9664-p85ld   1/1     Running   0          34s   10.244.1.5   emp-week2-worker    <none>           <none>
+pod "backend-d695d9664-9654t" deleted from employee-mgmt namespace
+NAME                      READY   STATUS    RESTARTS   AGE   IP            NODE                NOMINATED NODE   READINESS GATES
+backend-d695d9664-fjf52   0/1     Running   0          3s    10.244.3.11   emp-week2-worker2   <none>           <none>
+backend-d695d9664-p85ld   1/1     Running   0          37s   10.244.1.5    emp-week2-worker    <none>           <none>
+Waiting for deployment "backend" rollout to finish: 1 of 2 updated replicas are available...
+deployment "backend" successfully rolled out
+-- after self-heal:
+NAME                      READY   STATUS    RESTARTS   AGE   IP            NODE                NOMINATED NODE   READINESS GATES
+backend-d695d9664-fjf52   1/1     Running   0          7s    10.244.3.11   emp-week2-worker2   <none>           <none>
+backend-d695d9664-p85ld   1/1     Running   0          41s   10.244.1.5    emp-week2-worker    <none>           <none>
+
+== 2. Broken liveness probe -> container restarts
+pod/probe-demo created
+NAME         READY   STATUS    RESTARTS      AGE
+probe-demo   1/1     Running   1 (35s ago)   75s
+75s         Normal    Scheduled   pod/probe-demo   Successfully assigned employee-mgmt/probe-demo to emp-week2-worker
+35s         Normal    Pulled      pod/probe-demo   Container image "employee-backend:1.0.0" already present on machine and can be accessed by the pod
+35s         Normal    Created     pod/probe-demo   Container created
+35s         Normal    Started     pod/probe-demo   Container started
+25s         Warning   Unhealthy   pod/probe-demo   Liveness probe failed: Get "http://10.244.1.7:8000/this-path-does-not-exist": dial tcp 10.244.1.7:8000: connect: connection refused
+25s         Normal    Killing     pod/probe-demo   Container backend failed liveness probe, will be restarted
+pod "probe-demo" deleted from employee-mgmt namespace

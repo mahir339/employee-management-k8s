@@ -9,19 +9,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 COPY requirements.txt .
-RUN apk add --no-cache --virtual .build-deps \
-      gcc=14.2.0-r6 \
-      musl-dev=1.2.5-r13 \
-      libffi-dev=3.8.2-r0 && \
-    pip install --prefix=/install -r requirements.txt && \
-    apk del .build-deps
+# All pinned deps ship musllinux wheels, so no compiler toolchain is needed.
+# (The previous apk pins - gcc/musl-dev/libffi-dev=x.y.z-rN - broke once Alpine
+# rotated those package revisions out of the mirror.)
+RUN pip install --only-binary=:all: --prefix=/install -r requirements.txt
 
 # Stage 2: Runtime - minimal Alpine base running as non-root user
 FROM python:3.12-alpine3.22 AS runtime
 
+ARG APP_VERSION=dev
+
 WORKDIR /app
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV APP_VERSION=${APP_VERSION} \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/install/bin:$PATH" \
     PYTHONPATH="/install/lib/python3.12/site-packages"
@@ -31,7 +32,7 @@ RUN apk upgrade --no-cache && \
     adduser -u 10001 -S appuser -G appgroup
 
 COPY --from=builder --chown=appuser:appgroup /install /install
-COPY --chown=appuser:appgroup main.py /app/main.py
+COPY --chown=appuser:appgroup main.py migrate.py /app/
 
 USER 10001:10001
 

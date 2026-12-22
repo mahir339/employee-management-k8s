@@ -1,0 +1,36 @@
+== Migration Job
+NAME         STATUS     COMPLETIONS   DURATION   AGE
+db-migrate   Complete   1/1           5s         7m53s
+[migrate] v1 already applied: create employees table
+[migrate] v2 already applied: seed initial employees
+[migrate] v3 already applied: index on department
+[migrate] done
+version	description	applied_at
+1	create employees table	2026-12-22 12:00:56
+2	seed initial employees	2026-12-22 12:00:56
+3	index on department	2026-12-22 12:00:56
+
+== CronJob: temporarily run every minute to build real run history, then restore nightly schedule
+cronjob.batch/mysql-backup patched
+cronjob.batch/mysql-backup patched
+job.batch/mysql-backup-manual-1797941495 created
+NAME           SCHEDULE    TIMEZONE       SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+mysql-backup   0 2 * * *   Asia/Kolkata   False     0        55s             16m
+NAME                             STATUS     COMPLETIONS   DURATION   AGE
+db-migrate                       Complete   1/1           5s         10m
+k6-load                          Complete   1/1           3m49s      8m15s
+mysql-backup-29965690            Complete   1/1           27s        115s
+mysql-backup-29965691            Complete   1/1           3s         55s
+mysql-backup-manual-1797941495   Complete   1/1           3s         20s
+LAST SEEN   TYPE      REASON             OBJECT                 MESSAGE
+115s        Normal    SuccessfulCreate   cronjob/mysql-backup   Created job mysql-backup-29965690
+88s         Normal    SawCompletedJob    cronjob/mysql-backup   Saw completed job: mysql-backup-29965690, condition: Complete
+55s         Normal    SuccessfulCreate   cronjob/mysql-backup   Created job mysql-backup-29965691
+52s         Normal    SawCompletedJob    cronjob/mysql-backup   Saw completed job: mysql-backup-29965691, condition: Complete
+17s         Warning   UnexpectedJob      cronjob/mysql-backup   Saw a job that the controller did not create or forgot: mysql-backup-manual-1797941495
+mysqldump: [Warning] Using a password on the command line interface can be insecure.
+wrote /backup/employees-20261222-121136.sql (4321 bytes)
+total 24K
+-rw-r--r-- 1 root root 4.3K Dec 22 12:10 employees-20261222-121025.sql
+-rw-r--r-- 1 root root 4.3K Dec 22 12:11 employees-20261222-121100.sql
+-rw-r--r-- 1 root root 4.3K Dec 22 12:11 employees-20261222-121136.sql

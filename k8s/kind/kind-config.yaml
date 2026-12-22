@@ -1,0 +1,25 @@
+# K-1: 3-node kind cluster (1 control-plane + 2 workers)
+#
+# Ingress-nginx runs as a hostPort DaemonSet on the node labelled
+# ingress-ready=true; extraPortMappings expose that node's container ports 80/443
+# on the host.
+#
+# NOTE: host ports 80/443 are already taken by another kind cluster on this
+# machine (devops-store), so container 80/443 are published on host 8080/8443.
+#   http://emp.localtest.me:8080   ->  container :80  -> ingress-nginx
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: emp-week2
+nodes:
+  - role: control-plane
+    labels:
+      ingress-ready: "true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8080
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 8443
+        protocol: TCP
+  - role: worker
+  - role: worker

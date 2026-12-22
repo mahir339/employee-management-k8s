@@ -1,0 +1,16 @@
+NAME            CLASS   HOSTS                                   ADDRESS   PORTS   AGE
+employee-mgmt   nginx   emp.localtest.me,api.emp.localtest.me             80      32s
+== UI      GET http://emp.localtest.me:8080/        -> 200
+<title>Team Directory — People Workspace</title>
+== API via UI host  GET http://emp.localtest.me:8080/api/employees
+HTTP/1.1 200 OK
+x-cache: MISS
+x-served-by: backend-d695d9664-9654t
+6 employees, first: Aarav Mehta
+== second call should be served from Redis
+x-cache: HIT
+== API host  GET http://api.emp.localtest.me:8080/api/version -> {"version":"1.0.0","pod":"backend-d695d9664-9654t"}
+== API host  GET http://api.emp.localtest.me:8080/ready       -> {"status":"ready","checks":{"mysql":"ok","redis":"ok"}}
+== CRUD through ingress
+created: {"full_name":"K4 Ingress Test","email":"k4@company.io","role":"QA","department":"QA","status":"Active","location":"Remote","joined_date":"2026-01-15","id":7}
+delete id=7 -> 204
