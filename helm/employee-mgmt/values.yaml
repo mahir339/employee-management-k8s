@@ -1,0 +1,74 @@
+# Defaults = the Week 2 setup in k8s/base (render with -n employee-mgmt to get it back).
+# values-<env>.yaml files override only what differs per environment.
+
+image:
+  # One tag for both app images: CI builds them from the same commit (G-5 bumps this).
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+  # Local images side-loaded into kind (scripts/load-images.sh). G-5 switches to GHCR.
+  backend: employee-backend
+  frontend: employee-frontend
+
+# kind's local-path provisioner
+storageClassName: standard
+
+ingress:
+  enabled: true
+  className: nginx
+  # *.localtest.me always resolves to 127.0.0.1 -> kind host port 8080 -> ingress-nginx.
+  hosts:
+    app: emp.localtest.me        # UI, plus /api on the same host
+    api: api.emp.localtest.me    # API only
+
+backend:
+  replicaCount: 2                # used only when autoscaling.enabled is false
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 50
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  config:
+    cacheTtlSeconds: 30
+    # Must contain http://<ingress.hosts.app>:8080 (a list: an env file replaces it whole).
+    corsAllowedOrigins:
+      - http://emp.localtest.me:8080
+      - http://localhost:5173
+
+frontend:
+  replicaCount: 2
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+pdb:
+  enabled: true                  # PDBs for backend and frontend
+  minAvailable: 1
+
+mysql:
+  image: mysql:8.4
+  database: employees
+  user: emp_app                  # password: Secret db-credentials (scripts/create-secret.sh)
+  storage: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+redis:
+  image: redis:7.4-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 250m, memory: 128Mi }
+
+migration:
+  enabled: true                  # Job db-migrate (migrate.py)
+
+backup:
+  enabled: true                  # PVC mysql-backups + CronJob mysql-backup
+  schedule: "0 2 * * *"
+  timeZone: Asia/Kolkata
+  keep: 7                        # newest dumps to keep
+  storage: 1Gi

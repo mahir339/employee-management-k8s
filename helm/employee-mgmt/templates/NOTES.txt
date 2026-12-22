@@ -1,0 +1,13 @@
+Employee Management {{ .Values.image.tag }} -> namespace {{ .Release.Namespace }}
+
+Before the first install, create the Secret in this namespace (never stored in the chart):
+  NS={{ .Release.Namespace }} ./scripts/create-secret.sh
+
+{{- if .Values.ingress.enabled }}
+
+UI : http://{{ .Values.ingress.hosts.app }}:8080
+API: http://{{ .Values.ingress.hosts.api }}:8080/api/employees
+{{- end }}
+
+Status:
+  kubectl -n {{ .Release.Namespace }} get pods,ingress

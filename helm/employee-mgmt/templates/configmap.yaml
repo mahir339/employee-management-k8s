@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "employee-mgmt.labels" . | nindent 4 }}
+data:
+  # StatefulSet pod DNS: <pod>.<headless service>.<namespace>.svc.cluster.local
+  DB_HOST: {{ printf "mysql-0.mysql.%s.svc.cluster.local" .Release.Namespace | quote }}
+  DB_PORT: "3306"
+  DB_NAME: {{ .Values.mysql.database | quote }}
+  DB_USER: {{ .Values.mysql.user | quote }}
+  REDIS_HOST: {{ printf "redis-0.redis.%s.svc.cluster.local" .Release.Namespace | quote }}
+  REDIS_PORT: "6379"
+  CACHE_TTL_SECONDS: {{ .Values.backend.config.cacheTtlSeconds | quote }}
+  # Must list the UI host from ingress.hosts.app (with :8080 on kind).
+  CORS_ORIGINS: {{ join "," .Values.backend.config.corsAllowedOrigins | quote }}

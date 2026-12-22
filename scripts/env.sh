@@ -4,5 +4,5 @@
 export ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CLUSTER=emp-week2
 export KUBECONFIG="$ROOT/.kube/emp-week2.kubeconfig"
-export NS=employee-mgmt
+export NS="${NS:-employee-mgmt}"   # override per environment: NS=employee-mgmt-dev ...
 alias k=kubectl

@@ -1,0 +1,20 @@
+--- values: default
+==> Linting helm/employee-mgmt
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+--- values: dev
+==> Linting helm/employee-mgmt
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+--- values: stg
+==> Linting helm/employee-mgmt
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+--- values: prod
+==> Linting helm/employee-mgmt
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed

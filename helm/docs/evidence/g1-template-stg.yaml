@@ -1,0 +1,642 @@
+---
+# Source: employee-mgmt/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: backend
+
+---
+# Source: employee-mgmt/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+
+---
+# Source: employee-mgmt/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+data:
+  # StatefulSet pod DNS: <pod>.<headless service>.<namespace>.svc.cluster.local
+  DB_HOST: "mysql-0.mysql.employee-mgmt-stg.svc.cluster.local"
+  DB_PORT: "3306"
+  DB_NAME: "employees"
+  DB_USER: "emp_app"
+  REDIS_HOST: "redis-0.redis.employee-mgmt-stg.svc.cluster.local"
+  REDIS_PORT: "6379"
+  CACHE_TTL_SECONDS: "30"
+  # Must list the UI host from ingress.hosts.app (with :8080 on kind).
+  CORS_ORIGINS: "http://emp.stg.localtest.me:8080"
+
+---
+# Source: employee-mgmt/templates/backup-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backups
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+  annotations:
+    # Uninstalling or pruning the app must never delete the backups.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: "standard"
+  resources:
+    requests:
+      storage: "1Gi"
+
+---
+# Source: employee-mgmt/templates/backend-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: employee-mgmt-stg
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+
+---
+# Source: employee-mgmt/templates/frontend-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: employee-mgmt-stg
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+# Source: employee-mgmt/templates/mysql-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: employee-mgmt-stg
+  labels:
+    app: mysql
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  clusterIP: None          # headless: stable DNS mysql-0.mysql.<namespace>.svc
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+
+---
+# Source: employee-mgmt/templates/redis-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: employee-mgmt-stg
+  labels:
+    app: redis
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  clusterIP: None
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+
+---
+# Source: employee-mgmt/templates/backend-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: employee-mgmt-stg
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  # With autoscaling on, the HPA owns the replica count, so the chart leaves it out.
+  # Otherwise every upgrade (or Argo CD sync from G-3) would reset it and fight the HPA.
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: backend
+        tier: api
+      annotations:
+        # Changes when app-config changes, so the pods restart and read the new env vars.
+        checksum/config: b24038c0be1cc9dfc4d0319916b5eac3473c5d4571584b7aa12746076ca0eca6
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: "employee-backend:1.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: DB_PASSWORD }
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: REDIS_PASSWORD }
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+# Source: employee-mgmt/templates/frontend-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: employee-mgmt-stg
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: "employee-frontend:1.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: 200m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 32Mi
+          startupProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 2
+            failureThreshold: 15
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+---
+# Source: employee-mgmt/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50   # % of the CPU request
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - { type: Pods, value: 2, periodSeconds: 15 }
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies:
+        - { type: Pods, value: 1, periodSeconds: 30 }
+
+---
+# Source: employee-mgmt/templates/mysql-statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+        tier: database
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: mysql
+          image: "mysql:8.4"
+          args: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            # MySQL reads these only when it initialises an empty volume.
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_NAME }
+            - name: MYSQL_USER
+              valueFrom:
+                configMapKeyRef: { name: app-config, key: DB_USER }
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: DB_PASSWORD }
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: MYSQL_ROOT_PASSWORD }
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 384Mi
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysql -h 127.0.0.1 -u\"$MYSQL_USER\" -p\"$MYSQL_PASSWORD\" -e 'SELECT 1' \"$MYSQL_DATABASE\""]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: "standard"
+        resources:
+          requests:
+            storage: "2Gi"
+
+---
+# Source: employee-mgmt/templates/redis-statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+        tier: cache
+    spec:
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: redis
+          image: "redis:7.4-alpine"
+          command: ["sh", "-c"]
+          args:
+            - exec redis-server --appendonly yes --appendfsync everysec --dir /data --requirepass "$REDIS_PASSWORD"
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: REDIS_PASSWORD }
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: REDIS_PASSWORD }
+          resources:
+            limits:
+              cpu: 250m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          startupProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: "standard"
+        resources:
+          requests:
+            storage: "1Gi"
+
+---
+# Source: employee-mgmt/templates/migrate-job.yaml
+# Plain Job, like K-6. Its pod template is immutable, so a new image tag needs the
+# old Job deleted first; G-7 turns this into an Argo CD PreSync hook.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  namespace: employee-mgmt-stg
+  labels:
+    app: db-migrate
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: db-migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: migrate
+          image: "employee-backend:1.0.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python", "migrate.py"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: DB_PASSWORD }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 250m, memory: 128Mi }
+
+---
+# Source: employee-mgmt/templates/backup-cronjob.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  schedule: "0 3 * * *"
+  timeZone: "Asia/Kolkata"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: mysql-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: "mysql:8.4"
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  f=/backup/employees-$(date +%Y%m%d-%H%M%S).sql
+                  mysqldump -h "$DB_HOST" -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                    --single-transaction --routines --triggers --databases "$DB_NAME" > "$f"
+                  echo "wrote $f ($(wc -c < "$f") bytes)"
+                  # keep the newest 3 dumps
+                  ls -1t /backup/employees-*.sql | tail -n +4 | xargs -r rm -f
+                  ls -lh /backup
+              envFrom:
+                - configMapRef:
+                    name: app-config
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: db-credentials, key: MYSQL_ROOT_PASSWORD }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - name: backups
+                  mountPath: /backup
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: mysql-backups
+
+---
+# Source: employee-mgmt/templates/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: employee-mgmt
+  namespace: employee-mgmt-stg
+  labels:
+    app.kubernetes.io/part-of: employee-mgmt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: employee-mgmt-0.1.0
+spec:
+  ingressClassName: nginx
+  rules:
+    # UI host: /api goes to the backend, everything else to the frontend (same host = no CORS).
+    - host: "emp.stg.localtest.me"
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port: { name: http }
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port: { name: http }
+    # API-only host.
+    - host: "api.emp.stg.localtest.me"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port: { name: http }

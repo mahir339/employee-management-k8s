@@ -1,0 +1,56 @@
+{{- if .Values.backup.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "employee-mgmt.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: {{ .Values.backup.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: mysql-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: {{ .Values.mysql.image | quote }}
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -e
+                  f=/backup/employees-$(date +%Y%m%d-%H%M%S).sql
+                  mysqldump -h "$DB_HOST" -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                    --single-transaction --routines --triggers --databases "$DB_NAME" > "$f"
+                  echo "wrote $f ($(wc -c < "$f") bytes)"
+                  # keep the newest {{ .Values.backup.keep }} dumps
+                  ls -1t /backup/employees-*.sql | tail -n +{{ add1 .Values.backup.keep }} | xargs -r rm -f
+                  ls -lh /backup
+              envFrom:
+                - configMapRef:
+                    name: app-config
+              env:
+                - name: MYSQL_ROOT_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: db-credentials, key: MYSQL_ROOT_PASSWORD }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - name: backups
+                  mountPath: /backup
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: mysql-backups
+{{- end }}

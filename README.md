@@ -1,19 +1,47 @@
 # Employee Management on Kubernetes (kind)
 
 React + FastAPI employee directory backed by MySQL and Redis, deployed on a local
-3-node kind cluster with plain Kubernetes YAML.
+3-node kind cluster.
 
 * `frontend/`: React (Vite, Tailwind) SPA served by unprivileged nginx
 * `backend/`: FastAPI API (MySQL storage, Redis cache) + `migrate.py`
-* `k8s/`: kind config and all manifests. **Start at [k8s/README.md](k8s/README.md)** for the
-  architecture diagram, how to run, and Week 2 task results (K-1 to K-6)
+* `k8s/`: kind config and the Week 2 plain-YAML manifests. **[k8s/README.md](k8s/README.md)**:
+  architecture diagram, how to run, Week 2 results (K-1 to K-6)
+* `helm/`: the Week 3 Helm chart with dev/stg/prod values. **[helm/README.md](helm/README.md)**
 * `scripts/`: one script per task
-* `docs/evidence/`: captured command output proving each task
+* `docs/evidence/`, `helm/docs/evidence/`: captured command output proving each task
 
-Quick start (Ubuntu / WSL, needs docker, kind, kubectl):
+## Week 2: Kubernetes by hand
+
+| Task | What | Status | Where |
+|---|---|---|---|
+| K-1 to K-6 | kind cluster, core objects, StatefulSets, app via Ingress, HPA/rollout/PDB, Job/CronJob | Done | [`k8s/`](k8s/README.md) |
+
+## Week 3: Helm, GitOps with Argo CD and Argo Rollouts (Variant M)
+
+| Task | What | Status | Where |
+|---|---|---|---|
+| G-1 | Helm chart with environment-specific values | Done | [`helm/`](helm/README.md) |
+| G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | To do | |
+| G-3 | Separate GitOps repo with one Argo CD Application per environment | To do | |
+| G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | To do | |
+| G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | To do | |
+| G-6 | Argo Rollouts Blue-Green with preview service and manual promotion | To do | |
+| G-7 | DB migration as a PreSync hook | To do | |
+
+Before every push: `docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest git /repo --redact`
+must report "no leaks found".
+
+## Quick start (Ubuntu / WSL, needs docker, kind, kubectl, helm)
 
 ```bash
 source scripts/env.sh
-./scripts/k1-cluster.sh && ./scripts/build-images.sh 1.0.0 && ./scripts/k4-deploy.sh
-# open http://emp.localtest.me:8080
+./scripts/k1-cluster.sh && ./scripts/build-images.sh 1.0.0
+
+# Week 2, plain YAML
+./scripts/k4-deploy.sh                       # http://emp.localtest.me:8080
+
+# Week 3, Helm (dev)
+./helm/verify.sh                             # lint + render + compare + dry run
+./helm/try-dev.sh                            # real install into employee-mgmt-dev
 ```

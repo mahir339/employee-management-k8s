@@ -1,0 +1,19 @@
+{{- if .Values.backup.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-backups
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "employee-mgmt.labels" . | nindent 4 }}
+  annotations:
+    # Uninstalling or pruning the app must never delete the backups.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ .Values.storageClassName | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.backup.storage | quote }}
+{{- end }}

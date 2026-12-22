@@ -1,0 +1,92 @@
+== namespace + secret (secret is never in the chart)
+namespace/employee-mgmt-dev created
+secret/db-credentials created
+
+== helm install (dev values)
+NAME: employee-mgmt
+LAST DEPLOYED: Tue Dec 22 12:26:02 2026
+NAMESPACE: employee-mgmt-dev
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+Employee Management 1.0.0 -> namespace employee-mgmt-dev
+
+Before the first install, create the Secret in this namespace (never stored in the chart):
+  NS=employee-mgmt-dev ./scripts/create-secret.sh
+
+UI : http://emp.dev.localtest.me:8080
+API: http://api.emp.dev.localtest.me:8080/api/employees
+
+Status:
+  kubectl -n employee-mgmt-dev get pods,ingress
+job.batch/db-migrate condition met
+NAME         	NAMESPACE        	REVISION	UPDATED                                	STATUS  	CHART              	APP VERSION
+employee-mgmt	employee-mgmt-dev	1       	2026-12-22 12:26:02.139837288 +0000 UTC	deployed	employee-mgmt-0.1.0	1.0.0      
+NAME                            READY   STATUS      RESTARTS   AGE
+pod/backend-59f98c6f7f-4t69s    1/1     Running     0          24s
+pod/db-migrate-bfkmc            0/1     Completed   0          24s
+pod/frontend-6b6f6b8bc5-kthgr   1/1     Running     0          24s
+pod/mysql-0                     1/1     Running     0          24s
+pod/redis-0                     1/1     Running     0          24s
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/backend    ClusterIP   10.96.238.251   <none>        8000/TCP   24s
+service/frontend   ClusterIP   10.96.238.9     <none>        80/TCP     24s
+service/mysql      ClusterIP   None            <none>        3306/TCP   24s
+service/redis      ClusterIP   None            <none>        6379/TCP   24s
+
+NAME                                      CLASS   HOSTS                                           ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/employee-mgmt   nginx   emp.dev.localtest.me,api.emp.dev.localtest.me   localhost   80      24s
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-mysql-0   Bound    pvc-877b4071-9113-4fb6-b9d8-691ea1202df2   1Gi        RWO            standard       <unset>                 24s
+persistentvolumeclaim/data-redis-0   Bound    pvc-4db6d806-62ef-4029-979e-04c72c95dacd   1Gi        RWO            standard       <unset>                 24s
+
+== through the dev Ingress host
+GET http://emp.dev.localtest.me:8080/ -> 200
+HTTP/1.1 200 OK
+x-cache: MISS
+x-served-by: backend-59f98c6f7f-4t69s
+6 employees
+GET http://api.emp.dev.localtest.me:8080/api/version -> {"version":"1.0.0","pod":"backend-59f98c6f7f-4t69s"}
+CACHE_TTL_SECONDS in pod: 5
+
+== helm upgrade with a config change -> checksum/config changes -> pods roll
+Release "employee-mgmt" has been upgraded. Happy Helming!
+NAME: employee-mgmt
+LAST DEPLOYED: Tue Dec 22 12:26:28 2026
+NAMESPACE: employee-mgmt-dev
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+NOTES:
+Employee Management 1.0.0 -> namespace employee-mgmt-dev
+
+Before the first install, create the Secret in this namespace (never stored in the chart):
+  NS=employee-mgmt-dev ./scripts/create-secret.sh
+
+UI : http://emp.dev.localtest.me:8080
+API: http://api.emp.dev.localtest.me:8080/api/employees
+
+Status:
+  kubectl -n employee-mgmt-dev get pods,ingress
+backend pod before: pod/backend-59f98c6f7f-4t69s
+backend pod after : pod/backend-59f98c6f7f-4t69s
+pod/backend-74c86f6fcc-2kwrg
+CACHE_TTL_SECONDS in pod: 15
+
+== helm rollback to revision 1
+Rollback was a success! Happy Helming!
+REVISION	UPDATED                 	STATUS    	CHART              	APP VERSION	DESCRIPTION     
+1       	Tue Dec 22 12:26:02 2026	superseded	employee-mgmt-0.1.0	1.0.0      	Install complete
+2       	Tue Dec 22 12:26:28 2026	superseded	employee-mgmt-0.1.0	1.0.0      	Upgrade complete
+3       	Tue Dec 22 12:26:36 2026	deployed  	employee-mgmt-0.1.0	1.0.0      	Rollback to 1   
+CACHE_TTL_SECONDS in pod: 5
+
+== clean up (dev will be managed by Argo CD from G-3)
+release "employee-mgmt" uninstalled
+namespace "employee-mgmt-dev" deleted
+Error from server (NotFound): namespaces "employee-mgmt-dev" not found

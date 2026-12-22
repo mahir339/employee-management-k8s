@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mysql
+    {{- include "employee-mgmt.labels" . | nindent 4 }}
+spec:
+  clusterIP: None          # headless: stable DNS mysql-0.mysql.<namespace>.svc
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

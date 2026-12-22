@@ -1,0 +1,19 @@
+objects: k8s=16 chart=16
+SAME  ConfigMap/app-config
+SAME  CronJob/mysql-backup
+DIFF  Deployment/backend
+      .spec.replicas: missing in chart (k8s has 2)
+SAME  Deployment/frontend
+SAME  HorizontalPodAutoscaler/backend
+SAME  Ingress/employee-mgmt
+SAME  Job/db-migrate
+SAME  PersistentVolumeClaim/mysql-backups
+SAME  PodDisruptionBudget/backend
+SAME  PodDisruptionBudget/frontend
+SAME  Service/backend
+SAME  Service/frontend
+SAME  Service/mysql
+SAME  Service/redis
+SAME  StatefulSet/mysql
+SAME  StatefulSet/redis
+summary: 15 of 16 identical
