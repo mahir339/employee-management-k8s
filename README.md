@@ -8,6 +8,7 @@ React + FastAPI employee directory backed by MySQL and Redis, deployed on a loca
 * `k8s/`: kind config and the Week 2 plain-YAML manifests. **[k8s/README.md](k8s/README.md)**:
   architecture diagram, how to run, Week 2 results (K-1 to K-6)
 * `helm/`: the Week 3 Helm chart with dev/stg/prod values. **[helm/README.md](helm/README.md)**
+* `argocd/`: Argo CD install notes, Ingress, reconcile loop (G-2). **[argocd/README.md](argocd/README.md)**
 * `scripts/`: one script per task
 * `docs/evidence/`, `helm/docs/evidence/`: captured command output proving each task
 
@@ -22,7 +23,7 @@ React + FastAPI employee directory backed by MySQL and Redis, deployed on a loca
 | Task | What | Status | Where |
 |---|---|---|---|
 | G-1 | Helm chart with environment-specific values | Done | [`helm/`](helm/README.md) |
-| G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | To do | |
+| G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | Done | [`argocd/`](argocd/README.md) |
 | G-3 | Separate GitOps repo with one Argo CD Application per environment | To do | |
 | G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | To do | |
 | G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | To do | |

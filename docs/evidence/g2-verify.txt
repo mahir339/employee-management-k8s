@@ -1,0 +1,30 @@
+=== G-2 verification (2026-12-23T07:06:24Z), context: kind-emp-week2
+
+--- 1. UI through ingress-nginx (no HTTPS redirect loop)
+GET http://argocd.localtest.me:8080/  -> HTTP 200, 926 bytes, redirects followed: 0
+<title>Argo CD</title>
+GET http://argocd.localtest.me:8080/api/version -> {"Version":"v3.6.7"}
+
+--- 2. server.insecure (TLS ends at the Ingress, argocd-server speaks plain HTTP)
+argocd-cmd-params-cm: {"server.insecure":"true"}
+ingress: host=argocd.localtest.me -> service argocd-server:80
+
+--- 3. admin password rotated
+Error from server (NotFound): secrets "argocd-initial-admin-secret" not found
+argocd-secret admin.passwordMtime (last password change): 2026-12-23T07:00:04Z
+argocd-server created:                                    2026-12-22T12:52:40Z
+
+--- 4. CLI login (session from argocd login --grpc-web --plaintext)
+CURRENT  NAME                      SERVER
+*        argocd.localtest.me:8080  argocd.localtest.me:8080
+Logged In: true
+Username: admin
+Issuer: argocd
+Groups: 
+argocd: v3.6.7+803c55c
+argocd-server: v3.6.7
+
+--- 5. API reachable through the CLI session
+SERVER                          NAME        VERSION  STATUS   MESSAGE                                                  PROJECT
+https://kubernetes.default.svc  in-cluster  1.37.0   Unknown  Cluster has no applications and is not being monitored.  
+NAME  CLUSTER  NAMESPACE  PROJECT  STATUS  HEALTH  SYNCPOLICY  CONDITIONS  REPO  PATH  TARGET

@@ -1,0 +1,24 @@
+=== Context ===
+kind-emp-week2
+
+=== Argo CD Pods ===
+NAME                                                READY   STATUS    RESTARTS       AGE
+argocd-application-controller-0                     1/1     Running   1 (119m ago)   18h
+argocd-applicationset-controller-649fddd5b5-6vgpb   1/1     Running   0              82m
+argocd-dex-server-6b9fc4dcb5-r45lq                  1/1     Running   1 (119m ago)   18h
+argocd-notifications-controller-b9879b4f4-7q8xp     1/1     Running   1 (119m ago)   18h
+argocd-redis-858d85dc4f-8bbjm                       1/1     Running   1 (119m ago)   18h
+argocd-repo-server-bbbd46774-78wqt                  1/1     Running   1 (119m ago)   18h
+argocd-server-8456856b47-f4rfn                      1/1     Running   0              42m
+
+=== Argo CD Ingress ===
+NAME                    CLASS   HOSTS                 ADDRESS     PORTS   AGE
+argocd-server-ingress   nginx   argocd.localtest.me   localhost   80      41m
+
+=== Argo CD CRDs ===
+applications.argoproj.io      Namespaced   v1alpha1(storage)   2026-12-22T12:52:39Z
+applicationsets.argoproj.io   Namespaced   v1alpha1(storage)   2026-12-23T05:39:45Z
+appprojects.argoproj.io       Namespaced   v1alpha1(storage)   2026-12-22T12:52:40Z
+
+=== Verify initial admin secret is deleted ===
+Error from server (NotFound): secrets "argocd-initial-admin-secret" not found

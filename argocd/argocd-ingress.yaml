@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server-ingress             # Name of this Ingress resource
+  namespace: argocd                       # Must match the namespace of the target Service (argocd-server)
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"  # Allow plain HTTP on kind without forcing HTTPS
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"     # Ingress -> argocd-server is plain HTTP (server.insecure=true)
+spec:
+  ingressClassName: nginx                 # Bind this Ingress to the ingress-nginx controller
+  rules:
+    - host: argocd.localtest.me           # Hostname that triggers this rule (resolves to 127.0.0.1)
+      http:
+        paths:
+          - path: /                       # Match all paths on this host
+            pathType: Prefix              # Prefix match so /, /applications, /api, etc. all route here
+            backend:
+              service:
+                name: argocd-server       # Target Kubernetes Service in the argocd namespace
+                port:
+                  number: 80
