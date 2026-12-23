@@ -84,6 +84,11 @@ helm template employee-mgmt helm/employee-mgmt -s templates/backend-deployment.y
 `-f values-dev.yaml` is merged **on top of** `values.yaml`: maps are merged key by key,
 lists are replaced as a whole, and `--set` wins over both.
 
+**Since G-3:** the deployed environments take their values from the GitOps repo
+([`employee-management-gitops/envs/<env>/values.yaml`](https://github.com/mahir339/employee-management-gitops)),
+through multi-source Argo CD Applications. The `values-<env>.yaml` files here are kept for
+`verify.sh` (lint and render locally); change real environments in the GitOps repo.
+
 ## What changes per environment
 
 | Setting | default (= Week 2) | dev | stg | prod |

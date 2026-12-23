@@ -18,13 +18,17 @@ React + FastAPI employee directory backed by MySQL and Redis, deployed on a loca
 |---|---|---|---|
 | K-1 to K-6 | kind cluster, core objects, StatefulSets, app via Ingress, HPA/rollout/PDB, Job/CronJob | Done | [`k8s/`](k8s/README.md) |
 
+Since G-3 (2026-12-23) the hand-applied Week 2 namespace `employee-mgmt` is gone: Argo CD now runs
+dev, stg and prod (`employee-mgmt-dev|stg|prod`), and prod took over `emp.localtest.me`.
+`./scripts/k4-deploy.sh` can still recreate the Week 2 setup on a cluster without the Argo CD prod app.
+
 ## Week 3: Helm, GitOps with Argo CD and Argo Rollouts (Variant M)
 
 | Task | What | Status | Where |
 |---|---|---|---|
 | G-1 | Helm chart with environment-specific values | Done | [`helm/`](helm/README.md) |
 | G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | Done | [`argocd/`](argocd/README.md) |
-| G-3 | Separate GitOps repo with one Argo CD Application per environment | To do | |
+| G-3 | Separate GitOps repo with one Argo CD Application per environment | Done | [`employee-management-gitops`](https://github.com/mahir339/employee-management-gitops) |
 | G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | To do | |
 | G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | To do | |
 | G-6 | Argo Rollouts Blue-Green with preview service and manual promotion | To do | |
