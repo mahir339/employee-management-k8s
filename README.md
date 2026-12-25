@@ -22,6 +22,11 @@ Since G-3 (2026-12-23) the hand-applied Week 2 namespace `employee-mgmt` is gone
 dev, stg and prod (`employee-mgmt-dev|stg|prod`), and prod took over `emp.localtest.me`.
 `./scripts/k4-deploy.sh` can still recreate the Week 2 setup on a cluster without the Argo CD prod app.
 
+Since G-4 (2026-12-25) there is a second cluster, **`emp-g4`**, bootstrapped entirely from the GitOps
+repo (ingress-nginx, metrics-server and the dev app via one ApplicationSet). It uses the same host
+ports 8080/8443 as `emp-week2`, so only one of the two runs at a time. The scripts pick the cluster
+from `CLUSTER` (default `emp-week2`): `CLUSTER=emp-g4 source scripts/env.sh`.
+
 ## Week 3: Helm, GitOps with Argo CD and Argo Rollouts (Variant M)
 
 | Task | What | Status | Where |
@@ -29,7 +34,7 @@ dev, stg and prod (`employee-mgmt-dev|stg|prod`), and prod took over `emp.localt
 | G-1 | Helm chart with environment-specific values | Done | [`helm/`](helm/README.md) |
 | G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | Done | [`argocd/`](argocd/README.md) |
 | G-3 | Separate GitOps repo with one Argo CD Application per environment | Done | [`employee-management-gitops`](https://github.com/mahir339/employee-management-gitops) |
-| G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | To do | |
+| G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | Done | [`employee-management-gitops`: G-4](https://github.com/mahir339/employee-management-gitops#g-4-cluster-bootstrap-with-an-applicationset) |
 | G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | To do | |
 | G-6 | Argo Rollouts Blue-Green with preview service and manual promotion | To do | |
 | G-7 | DB migration as a PreSync hook | To do | |
