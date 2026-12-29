@@ -1,10 +1,13 @@
 {{- if .Values.migration.enabled }}
-# Plain Job, like K-6. Its pod template is immutable, so a new image tag needs the
-# old Job deleted first; G-7 turns this into an Argo CD PreSync hook.
+# Plain Job, like K-6, named after the image tag: db-migrate-<tag>.
+# A Job's pod template is immutable, so changing the image of ONE fixed Job fails
+# ("field is immutable"). With the tag in the name, a new tag (G-5: every CI build)
+# is a NEW Job: Argo CD creates it and prunes the old one. G-7 turns this into an
+# Argo CD PreSync hook.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: db-migrate
+  name: {{ printf "db-migrate-%s" (regexReplaceAll "[^a-z0-9-]+" (.Values.image.tag | toString | lower) "-") | trunc 63 | trimSuffix "-" }}
   namespace: {{ .Release.Namespace }}
   labels:
     app: db-migrate

@@ -1,0 +1,4 @@
+# Test-only dependencies (CI + local). Not installed in the image.
+# Starlette's TestClient uses httpx2 (plain httpx is deprecated there).
+pytest==9.2.0
+httpx2==2.18.4

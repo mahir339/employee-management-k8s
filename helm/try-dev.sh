@@ -16,7 +16,7 @@ kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f -
 
 echo; echo "== helm install (dev values)"
 helm install employee-mgmt "$CHART" -n "$NS" -f "$CHART/values-dev.yaml" --wait --timeout 6m
-kubectl -n "$NS" wait --for=condition=complete job/db-migrate --timeout=300s
+kubectl -n "$NS" wait --for=condition=complete job -l app=db-migrate --timeout=300s   # Job is db-migrate-<tag> since chart 0.2.0
 helm list -n "$NS"
 kubectl -n "$NS" get pods,svc,ingress,pvc
 

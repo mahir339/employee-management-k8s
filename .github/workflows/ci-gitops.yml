@@ -1,0 +1,182 @@
+# G-5 (Variant M): CI -> GitOps with GitHub Actions.
+#
+#   code change on main
+#     -> test backend (pytest) + frontend (oxlint, vitest, tsc + vite build)
+#     -> build both images, scan them with Trivy (fail on fixable HIGH/CRITICAL)
+#     -> push ghcr.io/mahir339/employee-{backend,frontend}:<git sha>
+#     -> open a PR in employee-management-gitops that sets envs/dev image.tag = <git sha>
+#   merge the PR -> Argo CD (G-3/G-4, auto-sync) rolls the dev pods. Nobody runs kubectl.
+#
+# Pull requests to this repo run the tests, the build and the scan, but push and bump nothing.
+# Secret needed: GITOPS_TOKEN = fine-grained token, repo employee-management-gitops only,
+# Contents: read/write + Pull requests: read/write. GHCR pushes use the built-in GITHUB_TOKEN.
+name: ci-gitops
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".github/workflows/ci-gitops.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".github/workflows/ci-gitops.yml"]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run; tags are per commit, so nothing is lost.
+concurrency:
+  group: ci-gitops-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege by default; the image job asks for packages: write on its own.
+permissions:
+  contents: read
+
+env:
+  IMAGE_PREFIX: ghcr.io/mahir339            # GHCR needs a lowercase owner
+  GITOPS_REPO: mahir339/employee-management-gitops
+  GITOPS_ENV: dev                           # the environment CI bumps; stg/prod are promoted by hand
+  TRIVY_IMAGE: aquasec/trivy:0.77.0         # pinned scanner version
+
+jobs:
+  test-backend:
+    name: test backend (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"            # same as the image (python:3.12-alpine)
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q
+
+  test-frontend:
+    name: test frontend (lint, vitest, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"                # same as the image (node:22-alpine)
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build                  # tsc -b (type check) + vite build
+
+  image:
+    name: build, scan, push (${{ matrix.name }})
+    needs: [test-backend, test-frontend]    # no image is built from code that fails its tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                       # push to ghcr.io with GITHUB_TOKEN
+    strategy:
+      matrix:
+        include:
+          - name: backend
+            context: backend                # backend/Dockerfile copies main.py etc. from backend/
+            dockerfile: backend/Dockerfile
+          - name: frontend
+            context: .                      # frontend/Dockerfile copies frontend/... from the repo root
+            dockerfile: frontend/Dockerfile
+    env:
+      IMAGE: ghcr.io/mahir339/employee-${{ matrix.name }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build ${{ env.IMAGE }}
+        run: |
+          docker build --pull \
+            --build-arg APP_VERSION="${GITHUB_SHA}" \
+            --label org.opencontainers.image.source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            -f "${{ matrix.dockerfile }}" -t "$IMAGE" "${{ matrix.context }}"
+
+      - name: Scan with Trivy (fail on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --no-progress "$IMAGE"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: docker push "$IMAGE"
+
+  gitops-pr:
+    name: open PR in the GitOps repo
+    needs: image                            # only after BOTH images are pushed
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out ${{ env.GITOPS_REPO }}
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.GITOPS_REPO }}
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+
+      - name: Set image.tag in envs/${{ env.GITOPS_ENV }}/values.yaml
+        working-directory: gitops
+        run: |
+          f="envs/$GITOPS_ENV/values.yaml"
+          export TAG="$GITHUB_SHA"
+          # image.backend/frontend too, so the first PR also switches dev from local kind tags to GHCR
+          yq -i '.image.tag = strenv(TAG)
+                 | .image.backend  = strenv(IMAGE_PREFIX) + "/employee-backend"
+                 | .image.frontend = strenv(IMAGE_PREFIX) + "/employee-frontend"' "$f"
+          git diff -- "$f"
+
+      - name: Commit, push branch, open PR
+        working-directory: gitops
+        env:
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          # passed as env, never pasted into the script: a commit message can't inject shell code
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          if git diff --quiet; then echo "envs/$GITOPS_ENV already at $GITHUB_SHA - nothing to do"; exit 0; fi
+          short="${GITHUB_SHA::7}"
+          branch="ci/${GITOPS_ENV}-${short}"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "chore(${GITOPS_ENV}): deploy ${short} (image.tag ${GITHUB_SHA})"
+          git push -q --force origin "$branch"
+          if [ -n "$(gh pr list --repo "$GITOPS_REPO" --head "$branch" --json number --jq '.[].number')" ]; then
+            echo "PR for $branch already open"; exit 0
+          fi
+          {
+            echo "CI built, tested and scanned commit [\`${short}\`](${COMMIT_URL}) and pushed:"
+            echo
+            echo "- \`${IMAGE_PREFIX}/employee-backend:${GITHUB_SHA}\`"
+            echo "- \`${IMAGE_PREFIX}/employee-frontend:${GITHUB_SHA}\`"
+            echo
+            echo "Commit message:"
+            echo
+            echo '```'
+            printf '%s\n' "$COMMIT_MSG"
+            echo '```'
+            echo
+            echo "Merging this PR deploys it: Argo CD syncs \`employee-mgmt-${GITOPS_ENV}\` from \`main\`."
+            echo
+            echo "Workflow run: ${RUN_URL}"
+          } > /tmp/body.md
+          gh pr create --repo "$GITOPS_REPO" --base main --head "$branch" \
+            --title "deploy(${GITOPS_ENV}): employee-mgmt ${short}" --body-file /tmp/body.md

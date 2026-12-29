@@ -2,5 +2,5 @@ apiVersion: v2
 name: employee-mgmt
 description: Helm chart for the Employee Management app (React + FastAPI + MySQL + Redis)
 type: application
-version: 0.1.0        # version of the chart itself; bump when the templates change
+version: 0.2.0        # version of the chart itself; bump when the templates change (0.2.0: G-5, Job db-migrate-<tag>)
 appVersion: "1.0.0"   # version of the app it deploys by default (image.tag)
