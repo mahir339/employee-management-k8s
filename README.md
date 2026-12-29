@@ -9,6 +9,8 @@ React + FastAPI employee directory backed by MySQL and Redis, deployed on a loca
   architecture diagram, how to run, Week 2 results (K-1 to K-6)
 * `helm/`: the Week 3 Helm chart with dev/stg/prod values. **[helm/README.md](helm/README.md)**
 * `argocd/`: Argo CD install notes, Ingress, reconcile loop (G-2). **[argocd/README.md](argocd/README.md)**
+* `.github/workflows/ci-gitops.yml`: G-5 CI (tests, Trivy scan, GHCR push, deploy PR in the GitOps repo). **[docs/g5-ci-gitops.md](docs/g5-ci-gitops.md)**
+* `backend/tests/`, `frontend/src/**/*.test.ts(x)`: unit tests run by CI (pytest, vitest)
 * `scripts/`: one script per task
 * `docs/evidence/`, `helm/docs/evidence/`: captured command output proving each task
 
@@ -35,7 +37,7 @@ from `CLUSTER` (default `emp-week2`): `CLUSTER=emp-g4 source scripts/env.sh`.
 | G-2 | Argo CD on kind, UI via Ingress, admin password rotated, CLI login | Done | [`argocd/`](argocd/README.md) |
 | G-3 | Separate GitOps repo with one Argo CD Application per environment | Done | [`employee-management-gitops`](https://github.com/mahir339/employee-management-gitops) |
 | G-4 | Add-ons + app bootstrapped by an ApplicationSet (List generator) | Done | [`employee-management-gitops`: G-4](https://github.com/mahir339/employee-management-gitops#g-4-cluster-bootstrap-with-an-applicationset) |
-| G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | To do | |
+| G-5 | GitHub Actions: build, test, scan, push to GHCR, PR to bump the GitOps tag | Done | [`docs/g5-ci-gitops.md`](docs/g5-ci-gitops.md), [`.github/workflows/ci-gitops.yml`](.github/workflows/ci-gitops.yml), demo in [`employee-management-gitops`: G-5](https://github.com/mahir339/employee-management-gitops#g-5-ci-opens-the-deploy-pr-merge-deploys) |
 | G-6 | Argo Rollouts Blue-Green with preview service and manual promotion | To do | |
 | G-7 | DB migration as a PreSync hook | To do | |
 
