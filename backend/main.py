@@ -186,7 +186,8 @@ def delete_employee(employee_id: int):
 
 @app.get("/api/version")
 def version():
-    return {"version": APP_VERSION, "pod": socket.gethostname()}
+    # version = git commit SHA the image was built from (CI passes it as APP_VERSION)
+    return {"service": "employee-directory-api", "version": APP_VERSION, "pod": socket.gethostname()}
 
 
 @app.get("/health")

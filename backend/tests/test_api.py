@@ -147,6 +147,7 @@ def test_health_is_ok_without_dependencies(client):
 def test_version_reports_the_build_version(client, monkeypatch):
     monkeypatch.setattr(main, "APP_VERSION", "abc1234")
     body = client.get("/api/version").json()
+    assert body["service"] == "employee-directory-api"
     assert body["version"] == "abc1234"
     assert body["pod"]
 
