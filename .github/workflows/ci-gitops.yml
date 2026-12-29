@@ -91,14 +91,28 @@ jobs:
       IMAGE: ghcr.io/mahir339/employee-${{ matrix.name }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
 
+      # Build once into the local Docker engine so Trivy can scan exactly what will be pushed.
+      # provenance/sbom off: push ONE plain image manifest (no attestation index), which is
+      # what GHCR accepted for the tag (run #1: layers uploaded, tagged index "denied").
       - name: Build ${{ env.IMAGE }}
-        run: |
-          docker build --pull \
-            --build-arg APP_VERSION="${GITHUB_SHA}" \
-            --label org.opencontainers.image.source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
-            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
-            -f "${{ matrix.dockerfile }}" -t "$IMAGE" "${{ matrix.context }}"
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          pull: true
+          build-args: APP_VERSION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: ${{ env.IMAGE }}
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
       - name: Scan with Trivy (fail on fixable HIGH/CRITICAL)
         run: |
@@ -114,9 +128,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Same inputs as the build step, so every layer comes from the cache: this only pushes.
       - name: Push
         if: github.event_name != 'pull_request'
-        run: docker push "$IMAGE"
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          pull: true
+          build-args: APP_VERSION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: ${{ env.IMAGE }}
+          push: true
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.name }}
 
   gitops-pr:
     name: open PR in the GitOps repo
